@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Bot !j — Voz</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#111;color:#eee;max-width:720px;margin:24px auto;padding:0 16px}
+  h1{font-size:20px} select,button,input{font-size:15px;padding:6px 10px;border-radius:6px;border:1px solid #444;background:#222;color:#eee}
+  button{cursor:pointer} .linha{display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap}
+  #status{padding:6px 10px;border-radius:6px;background:#333;display:inline-block}
+  #status.ok{background:#14532d} #fila li{margin:4px 0} .falando{color:#facc15}
+  small{color:#999}
+</style>
+</head>
+<body>
+<h1>🔊 Bot !j — página de voz</h1>
+<p><small>Deixe esta aba aberta no <b>Edge</b> (melhores vozes em português) ou Chrome.
+No OBS, capture o áudio com <b>Captura de áudio de aplicativo</b> → navegador, ou pelo áudio da área de trabalho.
+Clique em qualquer lugar uma vez para o navegador liberar o som.</small></p>
+
+<div class="linha"><span id="status">desconectado</span></div>
+<div class="linha">
+  <label>Voz <select id="voz"></select></label>
+  <label>Velocidade <input id="vel" type="range" min="0.7" max="1.6" step="0.1" value="1.1"></label>
+  <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="1"></label>
+</div>
+<div class="linha">
+  <button id="pular">⏭ Pular (tecla P)</button>
+  <button id="limpar">🗑 Limpar fila (tecla L)</button>
+  <button id="pausar">⏸ Pausar (tecla Espaço)</button>
+  <button id="testar">Testar voz</button>
+</div>
+<h3>Fila</h3>
+<ol id="fila"></ol>
+
+<script>
+const fila = [];
+let pausado = false, falando = null, ws;
+const $ = (id) => document.getElementById(id);
+
+function carregarVozes() {
+  const vozes = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith('pt'));
+  const atual = localStorage.getItem('voz');
+  $('voz').innerHTML = vozes.map(v => `<option ${v.name===atual?'selected':''}>${v.name}</option>`).join('')
+    || '<option>(nenhuma voz pt-BR — instale no Windows: Configurações > Hora e idioma > Fala)</option>';
+}
+speechSynthesis.onvoiceschanged = carregarVozes; carregarVozes();
+$('voz').onchange = () => localStorage.setItem('voz', $('voz').value);
+for (const k of ['vel','vol']) { const s = localStorage.getItem(k); if (s) $(k).value = s; $(k).oninput = () => localStorage.setItem(k, $(k).value); }
+
+function desenhar() {
+  $('fila').innerHTML = (falando ? `<li class="falando">▶ @${falando.usuario}: ${esc(falando.msg)}</li>` : '')
+    + fila.map(m => `<li>@${m.usuario}: ${esc(m.msg)}</li>`).join('');
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ tipo: 'fila', tamanho: fila.length + (falando ? 1 : 0) }));
+}
+const esc = (s) => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function proxima() {
+  if (pausado || falando || !fila.length) return desenhar();
+  falando = fila.shift();
+  const u = new SpeechSynthesisUtterance(falando.fala);
+  const v = speechSynthesis.getVoices().find(v => v.name === $('voz').value);
+  if (v) u.voice = v;
+  u.lang = 'pt-BR'; u.rate = +$('vel').value; u.volume = +$('vol').value;
+  u.onend = u.onerror = () => { falando = null; setTimeout(proxima, 400); };
+  speechSynthesis.speak(u);
+  desenhar();
+}
+function pular() { speechSynthesis.cancel(); ws?.send(JSON.stringify({ tipo: 'pular' })); }
+function limpar() { fila.length = 0; pular(); ws?.send(JSON.stringify({ tipo: 'limpar' })); desenhar(); }
+
+$('pular').onclick = pular; $('limpar').onclick = limpar;
+$('pausar').onclick = () => { pausado = !pausado; $('pausar').textContent = pausado ? '▶ Continuar (Espaço)' : '⏸ Pausar (tecla Espaço)'; proxima(); };
+$('testar').onclick = () => { fila.push({ usuario: 'teste', msg: 'teste de voz', fala: 'Fala galera, aqui é o bot do Wartin!' }); proxima(); };
+document.onkeydown = (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'p' || e.key === 'P') pular();
+  if (e.key === 'l' || e.key === 'L') limpar();
+  if (e.key === ' ') { e.preventDefault(); $('pausar').click(); }
+};
+
+function conectar() {
+  ws = new WebSocket(`ws://${location.host}`);
+  ws.onopen = () => { $('status').textContent = 'conectado ao bot'; $('status').className = 'ok'; desenhar(); };
+  ws.onclose = () => { $('status').textContent = 'desconectado — reconectando...'; $('status').className = ''; setTimeout(conectar, 2000); };
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.tipo === 'mensagem') { fila.push(m); proxima(); } };
+}
+conectar();
+</script>
+</body>
+</html>

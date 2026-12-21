@@ -1,0 +1,13 @@
+{
+  "usuarioTikTok": "real_wartin",
+  "comando": "!j",
+  "porta": 3333,
+  "maxCaracteres": 150,
+  "cooldownSegundos": 20,
+  "filaMaxima": 15,
+  "lerNome": true,
+  "soSeguidores": false,
+  "palavrasBloqueadas": ["exemplo-palavrao-1", "exemplo-palavrao-2"],
+  "usuariosBloqueados": [],
+  "usuariosVip": []
+}

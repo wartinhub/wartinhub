@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Meta</title>
+<!-- OBS: Fonte de navegador, largura 1000, altura 170, fundo transparente.
+     Para atualizar: edite meta.json (campo "arrecadado") e salve. A barra muda sozinha. -->
+<style>
+  html,body{margin:0;background:transparent;font-family:"Segoe UI",system-ui,sans-serif;color:#fff}
+  .box{margin:14px;padding:16px 22px;border-radius:20px;background:rgba(10,15,30,.88);border:3px solid #c8aa6e}
+  .topo{display:flex;justify-content:space-between;align-items:baseline;font-weight:800}
+  #titulo{font-size:30px} #valor{font-size:30px;color:#0ac8b9}
+  .barra{height:30px;margin:10px 0 6px;border-radius:15px;background:#222;overflow:hidden;border:2px solid #444}
+  #enche{height:100%;width:0;background:linear-gradient(90deg,#0ac8b9,#c8aa6e);transition:width 1.2s ease}
+  #rodape{font-size:22px;color:#f0e6d2;opacity:.9}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="topo"><span id="titulo"></span><span id="valor"></span></div>
+  <div class="barra"><div id="enche"></div></div>
+  <div id="rodape"></div>
+</div>
+<script>
+const brl = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+async function atualizar() {
+  try {
+    const m = await (await fetch('/meta.json', { cache: 'no-store' })).json();
+    const pct = Math.min(100, (m.arrecadado / m.objetivo) * 100);
+    document.getElementById('titulo').textContent = m.titulo;
+    document.getElementById('valor').textContent = `${brl(m.arrecadado)} / ${brl(m.objetivo)} (${Math.floor(pct)}%)`;
+    document.getElementById('enche').style.width = pct + '%';
+    document.getElementById('rodape').textContent = m.rodape || '';
+  } catch {}
+}
+atualizar(); setInterval(atualizar, 5000);
+(function conectar(){ const ws = new WebSocket(`ws://${location.host}`); ws.onclose = () => setTimeout(conectar, 3000);
+  ws.onmessage = (e) => { if (JSON.parse(e.data).tipo === 'meta') atualizar(); }; })();
+</script>
+</body>
+</html>
